@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingWebPermissionRequest;
 
     private static final String CHAT_URL =
-        "https://origin-spas-cargo-challenging.trycloudflare.com/";
+        "https://tennessee-cult-register-destiny.trycloudflare.com/";
 
     private static final String TAG = "CHATTY_LOGIN";
 
