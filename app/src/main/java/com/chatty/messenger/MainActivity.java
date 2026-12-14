@@ -1,6 +1,9 @@
 package com.chatty.messenger;
 
 import android.app.Activity;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -26,6 +29,7 @@ import com.google.firebase.auth.AuthCredential;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.auth.GoogleAuthProvider;
+import com.google.firebase.messaging.FirebaseMessaging;
 
 import java.util.concurrent.Executor;
 
@@ -34,11 +38,62 @@ public class MainActivity extends Activity {
     private WebView webView;
     private CredentialManager credentialManager;
     private FirebaseAuth firebaseAuth;
+    private boolean webPageReady = false;
+    private String pendingNativeCallAction = null;
 
     private static final String CHAT_URL =
         "https://cheap-memorial-accent-terrain.trycloudflare.com/";
 
     private static final String TAG = "CHATTY_LOGIN";
+
+    private void handleIncomingCallIntent(android.content.Intent intent) {
+        if (intent == null) return;
+
+        String action = intent.getAction();
+
+        if ("com.chatty.messenger.INCOMING_CALL".equals(action)) {
+            pendingNativeCallAction = "open";
+        } else if ("com.chatty.messenger.ACCEPT_CALL".equals(action)) {
+            pendingNativeCallAction = "accept";
+        } else if ("com.chatty.messenger.REJECT_CALL".equals(action)) {
+            pendingNativeCallAction = "reject";
+        } else {
+            return;
+        }
+
+        intent.setAction(null);
+        runPendingNativeCallAction();
+    }
+
+    private void runPendingNativeCallAction() {
+        if (!webPageReady || webView == null ||
+                pendingNativeCallAction == null) {
+            return;
+        }
+
+        String action = pendingNativeCallAction;
+        pendingNativeCallAction = null;
+
+        webView.postDelayed(() -> {
+            if (webView == null) return;
+
+            String script =
+                "if (typeof window.handleNativeCallAction === 'function') {" +
+                "window.handleNativeCallAction('" + action + "');" +
+                "} else if (typeof window.refreshPendingCalls === 'function') {" +
+                "window.refreshPendingCalls();" +
+                "}";
+
+            webView.evaluateJavascript(script, null);
+        }, 500);
+    }
+
+    @Override
+    protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIncomingCallIntent(intent);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -61,7 +116,15 @@ public class MainActivity extends Activity {
 
         webView.addJavascriptInterface(new AndroidGoogleLogin(), "AndroidGoogleLogin");
 
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                webPageReady = true;
+                registerFcmTokenWithWebView();
+                runPendingNativeCallAction();
+            }
+        });
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -72,6 +135,55 @@ public class MainActivity extends Activity {
 
         webView.loadUrl(CHAT_URL);
         setContentView(webView);
+        requestNotificationPermission();
+        handleIncomingCallIntent(getIntent());
+
+    }
+
+
+
+    private void requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(
+                    new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                    1001
+            );
+        }
+    }
+
+    private void registerFcmTokenWithWebView() {
+        if (webView == null) return;
+
+        FirebaseMessaging.getInstance().getToken()
+            .addOnCompleteListener(this, task -> {
+                if (!task.isSuccessful() || task.getResult() == null) {
+                    Log.e(TAG, "Gagal mengambil token FCM", task.getException());
+                    return;
+                }
+
+                String token = org.json.JSONObject.quote(task.getResult());
+
+                runOnUiThread(() -> {
+                    if (webView == null) return;
+
+                    String script =
+                        "(async function() {" +
+                        "try {" +
+                        "const r = await fetch('/api/fcm-token', {" +
+                        "method: 'POST'," +
+                        "credentials: 'same-origin'," +
+                        "headers: {'Content-Type': 'application/json'}," +
+                        "body: JSON.stringify({token: " + token + "})" +
+                        "});" +
+                        "if (r.ok) console.log('CHATTY FCM token tersimpan');" +
+                        "} catch(e) { console.error('FCM registration:', e); }" +
+                        "})();";
+
+                    webView.evaluateJavascript(script, null);
+                });
+            });
     }
 
     public class AndroidGoogleLogin {
