@@ -82,7 +82,7 @@ public class MainActivity extends Activity {
         }
     }
 
-private void handleGoogleCredential(Credential credential) {
+    private void startGoogleSignIn() {
         try {
             String webClientId = getString(R.string.default_web_client_id);
 
@@ -113,7 +113,11 @@ private void handleGoogleCredential(Credential credential) {
                     public void onError(
                         androidx.credentials.exceptions.GetCredentialException e
                     ) {
-                        sendError(e.getMessage());
+                        if (e instanceof NoCredentialException) {
+                            startGoogleButtonFallback(webClientId);
+                        } else {
+                            sendError(e.getMessage());
+                        }
                     }
                 }
             );
@@ -121,6 +125,43 @@ private void handleGoogleCredential(Credential credential) {
         } catch (Exception e) {
             Log.e(TAG, "Google Sign-In error", e);
             sendError("Gagal membuka pemilih akun Google: " + e.getMessage());
+        }
+    }
+
+    private void startGoogleButtonFallback(String webClientId) {
+        try {
+            GetSignInWithGoogleOption option =
+                new GetSignInWithGoogleOption.Builder(webClientId).build();
+
+            GetCredentialRequest request =
+                new GetCredentialRequest.Builder()
+                    .addCredentialOption(option)
+                    .build();
+
+            credentialManager.getCredentialAsync(
+                this,
+                request,
+                null,
+                getMainExecutor(),
+                new androidx.credentials.CredentialManagerCallback<GetCredentialResponse, androidx.credentials.exceptions.GetCredentialException>() {
+                    @Override
+                    public void onResult(GetCredentialResponse result) {
+                        handleGoogleCredential(result.getCredential());
+                    }
+
+                    @Override
+                    public void onError(
+                        androidx.credentials.exceptions.GetCredentialException e
+                    ) {
+                        Log.e(TAG, "Google fallback failed", e);
+                        sendError("Login Google gagal: " + e.getMessage());
+                    }
+                }
+            );
+
+        } catch (Exception e) {
+            Log.e(TAG, "Google fallback error", e);
+            sendError("Gagal membuka login Google: " + e.getMessage());
         }
     }
 
