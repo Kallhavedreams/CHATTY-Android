@@ -6,6 +6,7 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.webkit.WebView;
+import android.webkit.CookieManager;
 import android.webkit.WebViewClient;
 import android.webkit.WebChromeClient;
 import android.webkit.PermissionRequest;
@@ -109,6 +110,10 @@ public class MainActivity extends Activity {
 
         webView = new WebView(this);
 
+        // Persistent session cookies for CHATTY
+        CookieManager cookieManager = CookieManager.getInstance();
+        cookieManager.setAcceptCookie(true);
+
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -185,6 +190,12 @@ public class MainActivity extends Activity {
     }
 
 
+
+    @Override
+    protected void onPause() {
+        CookieManager.getInstance().flush();
+        super.onPause();
+    }
 
     private void requestNotificationPermission() {
         if (Build.VERSION.SDK_INT >= 33 &&
