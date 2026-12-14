@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
     private String pendingNativeCallAction = null;
 
     private static final String CHAT_URL =
-        "https://cheap-memorial-accent-terrain.trycloudflare.com/";
+        "https://origin-spas-cargo-challenging.trycloudflare.com/";
 
     private static final String TAG = "CHATTY_LOGIN";
 
