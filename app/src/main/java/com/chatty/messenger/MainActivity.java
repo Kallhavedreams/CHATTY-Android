@@ -17,6 +17,8 @@ import androidx.credentials.CredentialManager;
 import androidx.credentials.CustomCredential;
 import androidx.credentials.GetCredentialRequest;
 import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.NoCredentialException;
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
@@ -80,7 +82,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void startGoogleSignIn() {
+private void handleGoogleCredential(Credential credential) {
         try {
             String webClientId = getString(R.string.default_web_client_id);
 
