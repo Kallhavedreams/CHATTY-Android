@@ -20,7 +20,6 @@ import androidx.credentials.GetCredentialResponse;
 
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
-import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException;
 import com.google.firebase.auth.AuthCredential;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
@@ -129,47 +128,42 @@ public class MainActivity extends Activity {
                 ((CustomCredential) credential).getType()
             )) {
 
-            try {
-                GoogleIdTokenCredential googleCredential =
-                    GoogleIdTokenCredential.createFrom(
-                        ((CustomCredential) credential).getData()
-                    );
+            GoogleIdTokenCredential googleCredential =
+                GoogleIdTokenCredential.createFrom(
+                    ((CustomCredential) credential).getData()
+                );
 
-                AuthCredential firebaseCredential =
-                    GoogleAuthProvider.getCredential(
-                        googleCredential.getIdToken(),
-                        null
-                    );
+            AuthCredential firebaseCredential =
+                GoogleAuthProvider.getCredential(
+                    googleCredential.getIdToken(),
+                    null
+                );
 
-                firebaseAuth.signInWithCredential(firebaseCredential)
-                    .addOnCompleteListener(this, task -> {
-                        if (task.isSuccessful()) {
-                            FirebaseUser user = firebaseAuth.getCurrentUser();
+            firebaseAuth.signInWithCredential(firebaseCredential)
+                .addOnCompleteListener(this, task -> {
+                    if (task.isSuccessful()) {
+                        FirebaseUser user = firebaseAuth.getCurrentUser();
 
-                            if (user != null) {
-                                user.getIdToken(true).addOnCompleteListener(tokenTask -> {
-                                    if (tokenTask.isSuccessful() &&
-                                        tokenTask.getResult() != null) {
-                                        sendToken(tokenTask.getResult().getToken());
-                                    } else {
-                                        sendError("Gagal mengambil Firebase ID Token.");
-                                    }
-                                });
-                            } else {
-                                sendError("Akun Firebase tidak ditemukan.");
-                            }
+                        if (user != null) {
+                            user.getIdToken(true).addOnCompleteListener(tokenTask -> {
+                                if (tokenTask.isSuccessful() &&
+                                    tokenTask.getResult() != null) {
+                                    sendToken(tokenTask.getResult().getToken());
+                                } else {
+                                    sendError("Gagal mengambil Firebase ID Token.");
+                                }
+                            });
                         } else {
-                            sendError(
-                                task.getException() != null
-                                    ? task.getException().getMessage()
-                                    : "Autentikasi Firebase gagal."
-                            );
+                            sendError("Akun Firebase tidak ditemukan.");
                         }
-                    });
-
-            } catch (GoogleIdTokenParsingException e) {
-                sendError("Data akun Google tidak valid.");
-            }
+                    } else {
+                        sendError(
+                            task.getException() != null
+                                ? task.getException().getMessage()
+                                : "Autentikasi Firebase gagal."
+                        );
+                    }
+                });
 
         } else {
             sendError("Jenis kredensial Google tidak didukung.");
