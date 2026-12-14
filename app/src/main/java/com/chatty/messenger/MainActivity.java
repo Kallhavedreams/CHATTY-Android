@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private FirebaseAuth firebaseAuth;
     private boolean webPageReady = false;
     private String pendingNativeCallAction = null;
+    private PermissionRequest pendingWebPermissionRequest;
 
     private static final String CHAT_URL =
         "https://origin-spas-cargo-challenging.trycloudflare.com/";
@@ -129,7 +130,50 @@ public class MainActivity extends Activity {
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(PermissionRequest request) {
-                request.grant(request.getResources());
+                runOnUiThread(() -> {
+                    boolean needsAudio = false;
+                    boolean needsCamera = false;
+
+                    for (String resource : request.getResources()) {
+                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) {
+                            needsAudio = true;
+                        }
+                        if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) {
+                            needsCamera = true;
+                        }
+                    }
+
+                    java.util.ArrayList<String> permissions = new java.util.ArrayList<>();
+
+                    if (needsAudio && Build.VERSION.SDK_INT >= 23 &&
+                            checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                            != PackageManager.PERMISSION_GRANTED) {
+                        permissions.add(Manifest.permission.RECORD_AUDIO);
+                    }
+
+                    if (needsCamera && Build.VERSION.SDK_INT >= 23 &&
+                            checkSelfPermission(Manifest.permission.CAMERA)
+                            != PackageManager.PERMISSION_GRANTED) {
+                        permissions.add(Manifest.permission.CAMERA);
+                    }
+
+                    if (permissions.isEmpty()) {
+                        request.grant(request.getResources());
+                    } else {
+                        pendingWebPermissionRequest = request;
+                        requestPermissions(
+                                permissions.toArray(new String[0]),
+                                2002
+                        );
+                    }
+                });
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (pendingWebPermissionRequest == request) {
+                    pendingWebPermissionRequest = null;
+                }
             }
         });
 
@@ -184,6 +228,36 @@ public class MainActivity extends Activity {
                     webView.evaluateJavascript(script, null);
                 });
             });
+    }
+
+    @Override
+    public void onRequestPermissionsResult(
+            int requestCode,
+            @NonNull String[] permissions,
+            @NonNull int[] grantResults
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+
+        if (requestCode == 2002 && pendingWebPermissionRequest != null) {
+            boolean granted = grantResults.length > 0;
+
+            for (int result : grantResults) {
+                if (result != PackageManager.PERMISSION_GRANTED) {
+                    granted = false;
+                    break;
+                }
+            }
+
+            if (granted) {
+                pendingWebPermissionRequest.grant(
+                        pendingWebPermissionRequest.getResources()
+                );
+            } else {
+                pendingWebPermissionRequest.deny();
+            }
+
+            pendingWebPermissionRequest = null;
+        }
     }
 
     public class AndroidGoogleLogin {
